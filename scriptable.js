@@ -1,0 +1,115 @@
+// Daily Quest for Scriptable. Name this script exactly: Daily Quest
+// It keeps today's progress, draws the widget, checks the run, and answers "locked" or "open".
+const PAGE = "https://coltbob.github.io/daily-quest/";
+const REPS = 100;
+const MILES = 3;
+const SLOWEST_PACE = 15; // minutes per mile. Slower than this is walking
+const FASTEST_PACE = 4;  // faster than this is a car or a bike
+const LOCK_STARTS_HOUR = 6; // apps stay open from midnight until 6 AM, whatever is done
+const NAMES = { pushups: "Push-ups", situps: "Sit-ups", squats: "Squats" };
+
+const files = FileManager.local();
+const path = files.joinPath(files.documentsDirectory(), "daily-quest.json");
+const now = new Date();
+const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+
+function load() {
+  try {
+    const saved = JSON.parse(files.readString(path));
+    if (saved.day === today) return saved;
+  } catch (e) {} // no file yet, or unreadable: start the day fresh
+  return { day: today, pushups: 0, situps: 0, squats: 0, miles: 0, run: null };
+}
+const quest = load();
+const save = () => files.writeString(path, JSON.stringify(quest));
+const isDone = () => Object.keys(NAMES).every((k) => quest[k] >= REPS) && quest.miles >= MILES;
+
+// total = miles walked and run so far today, from Apple Health
+function trackRun(total) {
+  if (!Number.isFinite(total)) return "Could not read your distance from Health.";
+  if (quest.miles >= MILES) return "Today's run is already done.";
+  if (!quest.run) {
+    quest.run = { from: total, at: now.getTime() };
+    quest.miles = 0;
+    save();
+    return `Run started. Go ${MILES} miles, then run this again.`;
+  }
+  const miles = Math.max(0, total - quest.run.from);
+  const pace = (now.getTime() - quest.run.at) / 60000 / miles;
+  if (miles < MILES) {
+    quest.miles = miles;
+    save();
+    return `${miles.toFixed(2)} of ${MILES} miles so far. If you ran further, wait a minute and try again.`;
+  }
+  quest.run = null;
+  quest.miles = pace > SLOWEST_PACE || pace < FASTEST_PACE ? 0 : miles;
+  save();
+  if (pace > SLOWEST_PACE) return `Not counted: ${pace.toFixed(1)} minutes per mile is walking pace.`;
+  if (pace < FASTEST_PACE) return `Not counted: ${pace.toFixed(1)} minutes per mile is too fast to be a run.`;
+  return `Run complete: ${miles.toFixed(2)} miles at ${pace.toFixed(1)} minutes per mile.`;
+}
+
+function saveReps(sent) {
+  if (sent.day !== today) return "Those reps are from another day.";
+  for (const k in NAMES) quest[k] = Math.max(quest[k], Math.min(REPS, parseInt(sent[k], 10) || 0));
+  save();
+  return isDone() ? "Daily quest complete. Your apps are unlocked." : "Reps saved.";
+}
+
+function drawWidget(family) {
+  const w = new ListWidget();
+  const small = family === "small", large = family === "large";
+  const size = large ? 19 : small ? 13 : 15;
+  w.backgroundColor = new Color("#10253f");
+  w.url = PAGE;
+  const add = (stack, text, color, font) => {
+    const t = stack.addText(text);
+    t.textColor = new Color(color);
+    t.font = font;
+    t.lineLimit = 1;
+    t.minimumScaleFactor = 0.7;
+    return t;
+  };
+  add(w, isDone() ? "QUEST COMPLETE" : "DAILY QUEST", isDone() ? "#6df58a" : "#7fe0ff", Font.boldSystemFont(large ? 24 : small ? 13 : 17));
+  w.addSpacer(large ? 20 : 8);
+  const rows = Object.keys(NAMES).map((k) => [NAMES[k], `${quest[k]}/${REPS}`, quest[k] >= REPS]);
+  rows.push(["Run", `${Math.min(MILES, Math.floor(quest.miles * 10) / 10)}/${MILES} mi`, quest.miles >= MILES]);
+  for (const [name, count, done] of rows) {
+    const row = w.addStack();
+    const color = done ? "#6df58a" : "#eaf6ff";
+    add(row, name, color, Font.systemFont(size));
+    row.addSpacer();
+    add(row, done ? "✓" : count, color, Font.mediumSystemFont(size));
+    w.addSpacer(large ? 16 : 4);
+  }
+  if (!small && !isDone()) {
+    const row = w.addStack();
+    add(row, "Time left ", "#a9c6dc", Font.systemFont(large ? 16 : 13));
+    const timer = row.addDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    timer.applyTimerStyle();
+    timer.textColor = new Color("#a9c6dc");
+    timer.font = Font.systemFont(large ? 16 : 13);
+  }
+  w.refreshAfterDate = new Date(Math.min(now.getTime() + 15 * 60000, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()));
+  return w;
+}
+
+const input = String(args.shortcutParameter ?? "").trim();
+if (config.runsInWidget) {
+  Script.setWidget(drawWidget(config.widgetFamily));
+} else if (input === "gate") {
+  Script.setShortcutOutput(isDone() || now.getHours() < LOCK_STARTS_HOUR ? "open" : "locked");
+} else if (input.startsWith("run")) {
+  // Health gives nothing at all when you have not moved yet today
+  const distance = input.slice(3).replace(/,/g, "").trim();
+  Script.setShortcutOutput(trackRun(distance === "" ? 0 : parseFloat(distance)));
+} else if (args.queryParameters.day) {
+  const alert = new Alert();
+  alert.title = "Daily Quest";
+  alert.message = saveReps(args.queryParameters);
+  alert.addAction("OK");
+  await alert.present();
+} else {
+  await drawWidget("large").presentLarge();
+}
+Script.complete();

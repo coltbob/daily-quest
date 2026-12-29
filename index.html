@@ -18,6 +18,10 @@
   button { cursor: pointer; }
   button:focus-visible { outline: 3px solid #7fe0ff; outline-offset: 2px; }
   .goal span:last-child { font-variant-numeric: tabular-nums; }
+  a { color: #7fe0ff; }
+  .goal { text-decoration: none; }
+  a.goal { color: inherit; }
+  a.send { justify-content: center; background: #2fa9d6; color: #04121f; font-weight: 600; }
   .done { color: #6df58a; }
   .note { font-size: 15px; color: #a9c6dc; margin-top: 18px; }
   #train { position: fixed; inset: 0; background: #000; }
@@ -33,9 +37,10 @@
   <h1>DAILY QUEST</h1>
   <p class="sub center" id="status"></p>
   <div id="goals"></div>
-  <div class="goal"><span>Run</span><span>3 miles</span></div>
+  <a class="goal" href="shortcuts://run-shortcut?name=Quest%20Run"><span>Run: start or finish</span><span>3 miles</span></a>
+  <a class="goal send" id="send" hidden>Save reps to widget</a>
   <p class="note">Tap an exercise, then prop your phone up so it sees your whole body from the side. Video is processed on your phone and never saved or uploaded.</p>
-  <p class="note">Run tracking is not connected yet.</p>
+  <p class="note">The run, widget and app lock need a <a href="setup.html">one-time setup</a>.</p>
 </main>
 <section id="train" hidden>
   <video id="video" playsinline muted></video>
@@ -76,6 +81,8 @@ function drawGoals() {
   }));
   const left = Object.keys(NAMES).filter((k) => quest[k] < GOAL).length;
   $("status").textContent = left ? `${left} strength ${left === 1 ? "goal" : "goals"} left today` : "Strength goals complete";
+  $("send").hidden = !Object.keys(NAMES).some((k) => quest[k] > 0);
+  $("send").href = "scriptable:///run/Daily%20Quest?" + new URLSearchParams(quest);
 }
 
 let detector, session = 0, stream, wakeLock, audio;

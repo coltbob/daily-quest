@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Quest setup</title>
+<style>
+  body { margin: 0; padding: 24px 18px 48px; background: #081220; color: #eaf6ff; font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 560px; margin: auto; }
+  h1 { font-size: 26px; } h2 { font-size: 20px; margin-top: 34px; color: #7fe0ff; }
+  li { margin: 9px 0; } a { color: #7fe0ff; }
+  code { background: #18365a; padding: 2px 6px; }
+  button { width: 100%; min-height: 48px; border: 0; background: #2fa9d6; color: #04121f; font: 600 18px system-ui; }
+</style>
+</head>
+<body>
+<main>
+<h1>Daily Quest setup</h1>
+<p>Do this once, on your iPhone. Button names can differ slightly between iOS versions.</p>
+
+<h2>1. Add the script</h2>
+<ol>
+  <li>Install the free app <b>Scriptable</b> from the App Store.</li>
+  <li><button id="copy">Copy the script</button></li>
+  <li>In Scriptable, tap <b>+</b> and paste.</li>
+  <li>Rename the script to exactly <code>Daily Quest</code>, then run it once. You should see the quest window.</li>
+</ol>
+
+<h2>2. Add the widget</h2>
+<ol>
+  <li>Hold an empty spot on your Home Screen, then tap <b>Edit</b>, <b>Add Widget</b>, <b>Scriptable</b>. Pick a size.</li>
+  <li>Hold the new widget, tap <b>Edit Widget</b>, and set Script to <b>Daily Quest</b>.</li>
+</ol>
+
+<h2>3. Track the run</h2>
+<p>In the Shortcuts app, make a new shortcut named exactly <code>Quest Run</code> with these actions in order:</p>
+<ol>
+  <li><b>Find Health Samples</b>: Type is <b>Walking + Running Distance</b>, and Start Date <b>is today</b>. If it offers a unit, choose <b>mi</b>.</li>
+  <li><b>Calculate Statistics</b>: <b>Sum</b> of Health Samples.</li>
+  <li><b>Text</b>: type <code>run</code>, a space, then insert the Sum result.</li>
+  <li><b>Run Script</b> (Scriptable): choose <b>Daily Quest</b>, set Parameter to the Text, and turn off <b>Run In App</b>.</li>
+  <li><b>Show Result</b>: the output of Run Script.</li>
+</ol>
+<p>Run it when you start running and again when you finish. Keep your phone on you.</p>
+
+<h2>4. Lock your apps</h2>
+<p>Apps lock at 6 AM until the quest is done, and are always open from midnight to 6 AM.</p>
+<p>Do this last. In Shortcuts, open <b>Automation</b>, tap <b>+</b>, and choose <b>App</b>. Pick the apps to block, <b>Is Opened</b>, and <b>Run Immediately</b>. Do not pick Phone, Messages, Safari, Shortcuts or Scriptable. Then add:</p>
+<ol>
+  <li><b>Run Script</b>: <b>Daily Quest</b>, Parameter <code>gate</code>, <b>Run In App</b> off.</li>
+  <li><b>If</b> the output <b>is</b> <code>locked</code></li>
+  <li>Inside the If: <b>Open URL</b> <code>https://coltbob.github.io/daily-quest/</code></li>
+</ol>
+<p><a href="./">Back to the quest</a></p>
+</main>
+<script>
+const script = fetch("scriptable.js").then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+script.catch(() => {});
+document.getElementById("copy").onclick = async (event) => {
+  const button = event.currentTarget;
+  try {
+    await navigator.clipboard.writeText(await script);
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Could not copy. Reload and try again";
+  }
+};
+</script>
+</body>
+</html>
