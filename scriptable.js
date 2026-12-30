@@ -2,7 +2,9 @@
 // It keeps today's progress, draws the widget, checks the run, and answers "locked" or "open".
 const PAGE = "https://coltbob.github.io/daily-quest/";
 const REPS = 100;
-const MILES = 3;
+const MILES = 1;
+const GOAL_TEXT = `${MILES} ${MILES === 1 ? "mile" : "miles"}`;
+const CREDIT = { "2026-12-30": 1.8 }; // a run confirmed another way, for that day only
 const SLOWEST_PACE = 15; // minutes per mile. Slower than this is walking
 const FASTEST_PACE = 4;  // faster than this is a car or a bike
 const LOCK_STARTS_HOUR = 6; // apps stay open from midnight until 6 AM, whatever is done
@@ -21,6 +23,7 @@ function load() {
   return { day: today, pushups: 0, situps: 0, squats: 0, miles: 0, run: null };
 }
 const quest = load();
+quest.miles = Math.max(quest.miles, CREDIT[today] ?? 0);
 const save = () => files.writeString(path, JSON.stringify(quest));
 const isDone = () => Object.keys(NAMES).every((k) => quest[k] >= REPS) && quest.miles >= MILES;
 
@@ -35,14 +38,14 @@ function trackRun(total) {
     quest.run = { from: total, at: now.getTime() };
     quest.miles = 0;
     save();
-    return `Run started. Go ${MILES} miles, then run this again.`;
+    return `Run started. Go ${GOAL_TEXT}, then run this again.`;
   }
   const miles = Math.max(0, total - quest.run.from);
   const pace = (now.getTime() - quest.run.at) / 60000 / miles;
   if (miles < MILES) {
     quest.miles = miles;
     save();
-    return `${miles.toFixed(2)} of ${MILES} miles so far. If you ran further, wait a minute and try again.`;
+    return `${miles.toFixed(2)} of ${GOAL_TEXT} so far. If you ran further, wait a minute and try again.`;
   }
   quest.run = null;
   quest.miles = pace > SLOWEST_PACE || pace < FASTEST_PACE ? 0 : miles;
