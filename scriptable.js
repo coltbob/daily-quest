@@ -24,6 +24,9 @@ const quest = load();
 const save = () => files.writeString(path, JSON.stringify(quest));
 const isDone = () => Object.keys(NAMES).every((k) => quest[k] >= REPS) && quest.miles >= MILES;
 
+// The quest page with the saved counts attached, so it shows them in any browser tab
+const pageLink = () => `${PAGE}?day=${quest.day}&pushups=${quest.pushups}&situps=${quest.situps}&squats=${quest.squats}`;
+
 // total = miles walked and run so far today, from Apple Health
 function trackRun(total) {
   if (!Number.isFinite(total)) return "Could not read your distance from Health.";
@@ -61,7 +64,7 @@ function drawWidget(family) {
   const small = family === "small", large = family === "large";
   const size = large ? 19 : small ? 13 : 15;
   w.backgroundColor = new Color("#10253f");
-  w.url = `${PAGE}?day=${quest.day}&pushups=${quest.pushups}&situps=${quest.situps}&squats=${quest.squats}`;
+  w.url = pageLink();
   const add = (stack, text, color, font) => {
     const t = stack.addText(text);
     t.textColor = new Color(color);
@@ -103,6 +106,8 @@ if (config.runsInWidget) {
   // Health gives nothing at all when you have not moved yet today
   const distance = input.slice(3).replace(/,/g, "").trim();
   Script.setShortcutOutput(trackRun(distance === "" ? 0 : parseFloat(distance)));
+} else if (args.queryParameters.open) {
+  Safari.open(pageLink()); // the app lock comes through here
 } else if (args.queryParameters.day) {
   const alert = new Alert();
   alert.title = "Daily Quest";
