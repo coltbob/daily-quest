@@ -62,7 +62,36 @@ function saveReps(sent) {
   return isDone() ? "Daily quest complete. Your apps are unlocked." : "Reps saved.";
 }
 
+// The Lock Screen gives about 160 x 72 points: a title and two rows of two goals
+function drawLockScreen() {
+  const w = new ListWidget();
+  w.setPadding(0, 0, 0, 0);
+  w.url = pageLink();
+  const add = (stack, text, font) => {
+    const t = stack.addText(text);
+    t.textColor = Color.white();
+    t.font = font;
+    t.lineLimit = 1;
+    t.minimumScaleFactor = 0.7;
+  };
+  add(w, isDone() ? "QUEST COMPLETE" : "DAILY QUEST", Font.boldSystemFont(13));
+  const reps = (name, key) => quest[key] >= REPS ? `✓ ${name}` : `${name} ${quest[key]}`;
+  const run = quest.miles >= MILES ? "✓ Run" : `Run ${Math.floor(quest.miles * 10) / 10} mi`;
+  for (const pair of [[reps("Push", "pushups"), reps("Sit", "situps")], [reps("Squat", "squats"), run]]) {
+    w.addSpacer(4);
+    const row = w.addStack();
+    for (const text of pair) {
+      const cell = row.addStack();
+      cell.size = new Size(72, 18);
+      add(cell, text, Font.mediumSystemFont(14));
+      cell.addSpacer();
+    }
+  }
+  return w;
+}
+
 function drawWidget(family) {
+  if (family.startsWith("accessory")) return drawLockScreen();
   const w = new ListWidget();
   const small = family === "small", large = family === "large";
   const size = large ? 19 : small ? 13 : 15;
