@@ -28,7 +28,7 @@ const save = () => files.writeString(path, JSON.stringify(quest));
 const isDone = () => Object.keys(NAMES).every((k) => quest[k] >= REPS) && quest.miles >= MILES;
 
 // The quest page with the saved counts attached, so it shows them in any browser tab
-const pageLink = () => `${PAGE}?day=${quest.day}&pushups=${quest.pushups}&situps=${quest.situps}&squats=${quest.squats}`;
+const pageLink = () => `${PAGE}?day=${quest.day}&pushups=${quest.pushups}&situps=${quest.situps}&squats=${quest.squats}&miles=${quest.miles.toFixed(2)}`;
 
 // total = miles walked and run so far today, from Apple Health
 function trackRun(total) {

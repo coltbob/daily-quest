@@ -20,7 +20,7 @@
   .goal span:last-child { font-variant-numeric: tabular-nums; }
   a { color: #7fe0ff; }
   .goal { text-decoration: none; }
-  a.goal { color: inherit; }
+  a.goal:not(.done) { color: inherit; }
   a.send { justify-content: center; background: #2fa9d6; color: #04121f; font-weight: 600; }
   .done { color: #6df58a; }
   .note { font-size: 15px; color: #a9c6dc; margin-top: 18px; }
@@ -37,7 +37,7 @@
   <h1>DAILY QUEST</h1>
   <p class="sub center" id="status"></p>
   <div id="goals"></div>
-  <a class="goal" href="shortcuts://run-shortcut?name=Quest%20Run"><span>Run: start or finish</span><span>1 mile</span></a>
+  <a class="goal" id="run" href="shortcuts://run-shortcut?name=Quest%20Run"><span id="runName">Run: start or finish</span><span id="runCount">1 mile</span></a>
   <a class="goal send" id="send" hidden>Save reps to widget</a>
   <p class="note">Tap an exercise, then prop your phone up so it sees your whole body from the side. Video is processed on your phone and never saved or uploaded.</p>
   <p class="note">The run, widget and app lock need a <a href="setup.html">one-time setup</a>.</p>
@@ -55,6 +55,7 @@
 const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const GOAL = 100;
+const MILES = 1; // keep the same as in scriptable.js
 const NAMES = { pushups: "Push-ups", situps: "Sit-ups", squats: "Squats" };
 const $ = (id) => document.getElementById(id);
 
@@ -64,7 +65,7 @@ function load() {
     const saved = JSON.parse(localStorage.getItem("quest"));
     if (saved?.day === today()) return saved;
   } catch {}
-  return { day: today(), pushups: 0, situps: 0, squats: 0 };
+  return { day: today(), pushups: 0, situps: 0, squats: 0, miles: 0 };
 }
 
 // The widget's link carries the counts it has saved, because Safari tabs do not all share storage
@@ -73,6 +74,7 @@ function mergeFromWidget() {
   if (sent.get("day") === today()) {
     const quest = load();
     for (const key in NAMES) quest[key] = Math.max(quest[key], Math.min(GOAL, parseInt(sent.get(key), 10) || 0));
+    if (sent.has("miles")) quest.miles = parseFloat(sent.get("miles")) || 0;
     localStorage.setItem("quest", JSON.stringify(quest));
   }
   if (location.search) history.replaceState(null, "", location.pathname);
@@ -91,7 +93,11 @@ function drawGoals() {
     return row;
   }));
   const left = Object.keys(NAMES).filter((k) => quest[k] < GOAL).length;
-  $("status").textContent = left ? `${left} strength ${left === 1 ? "goal" : "goals"} left today` : "Strength goals complete";
+  const ran = quest.miles >= MILES;
+  $("run").classList.toggle("done", ran);
+  $("runName").textContent = ran ? "Run" : "Run: start or finish";
+  $("runCount").textContent = ran ? "✓ Done" : quest.miles > 0 ? `${(Math.floor(quest.miles * 10) / 10).toFixed(1)} / ${MILES} mi` : "1 mile";
+  $("status").textContent = !left && ran ? "Quest complete" : left ? `${left} strength ${left === 1 ? "goal" : "goals"} left today` : "Only the run is left";
   $("send").hidden = !Object.keys(NAMES).some((k) => quest[k] > 0);
   $("send").href = "scriptable:///run/Daily%20Quest?" + new URLSearchParams(quest);
 }
