@@ -67,6 +67,17 @@ function load() {
   return { day: today(), pushups: 0, situps: 0, squats: 0 };
 }
 
+// The widget's link carries the counts it has saved, because Safari tabs do not all share storage
+function mergeFromWidget() {
+  const sent = new URLSearchParams(location.search);
+  if (sent.get("day") === today()) {
+    const quest = load();
+    for (const key in NAMES) quest[key] = Math.max(quest[key], Math.min(GOAL, parseInt(sent.get(key), 10) || 0));
+    localStorage.setItem("quest", JSON.stringify(quest));
+  }
+  if (location.search) history.replaceState(null, "", location.pathname);
+}
+
 function drawGoals() {
   const quest = load();
   $("goals").replaceChildren(...Object.keys(NAMES).map((key) => {
@@ -172,6 +183,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && !$("train").hidden) stop();
   else drawGoals();
 });
+mergeFromWidget();
 drawGoals();
 </script>
 </body>

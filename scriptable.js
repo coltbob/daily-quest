@@ -61,7 +61,7 @@ function drawWidget(family) {
   const small = family === "small", large = family === "large";
   const size = large ? 19 : small ? 13 : 15;
   w.backgroundColor = new Color("#10253f");
-  w.url = PAGE;
+  w.url = `${PAGE}?day=${quest.day}&pushups=${quest.pushups}&situps=${quest.situps}&squats=${quest.squats}`;
   const add = (stack, text, color, font) => {
     const t = stack.addText(text);
     t.textColor = new Color(color);
