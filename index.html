@@ -41,12 +41,16 @@
   .button { display: grid; place-items: center; width: 100%; min-height: 50px; border: 1px solid #45c4ec; background: #45c4ec2e; color: #f2f9ff;
     font: 600 18px "Exo 2", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; }
   #send { margin-top: 22px; }
-  details { margin-top: 18px; font-size: 15px; color: #cfe4f3; }
+  details { margin-top: 4px; font-size: 15px; color: #cfe4f3; }
   summary { min-height: 44px; display: flex; justify-content: center; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
   summary::-webkit-details-marker { display: none; }
   summary::after { content: ""; width: 7px; height: 7px; border: solid; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
   details[open] summary::after { transform: translateY(2px) rotate(225deg); }
   details p { margin: 4px 0 12px; }
+  #timer, #complete, #send { margin-bottom: 14px; }
+  #logCount { text-align: center; }
+  #log { max-height: 240px; overflow-y: auto; margin: 0; padding: 0 8px; list-style: none; }
+  #log li { display: flex; justify-content: space-between; padding: 6px 0; }
   #train, #runner { position: fixed; inset: 0; background: #000; }
   #train video { width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }
   #hud { position: absolute; inset: auto 0 0; padding: 16px 16px max(20px, env(safe-area-inset-bottom)); text-align: center; background: #0a1420d9; }
@@ -77,6 +81,11 @@
   <p class="caps done" id="complete" hidden>Quest complete. Your apps unlock once it is saved to the widget. New quest at midnight.</p>
   <div id="timer" role="timer" aria-label="Time left today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.5"/><path d="M12 13.5V8.5M10 2h4M12 2v3M19 5l1.5 1.5M5 5L3.5 6.5"/></svg><span id="left"></span></div>
   <a class="button" id="send" hidden>Save to widget</a>
+  <details>
+    <summary>Quest log</summary>
+    <p id="logCount"></p>
+    <ul id="log"></ul>
+  </details>
   <details>
     <summary>How it works</summary>
     <p>Tap an exercise, then prop your phone up so it sees your whole body from the side. Video is processed on your phone and never saved or uploaded.</p>
@@ -120,6 +129,30 @@ function load() {
   return { day: today(), pushups: 0, situps: 0, squats: 0, miles: 0 };
 }
 
+// Days completed, as YYYY-MM-DD. The widget's script keeps the full record and sends it in its link
+function loadLog() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("questLog"));
+    if (Array.isArray(saved)) return saved;
+  } catch {}
+  return [];
+}
+function addToLog(days) {
+  localStorage.setItem("questLog", JSON.stringify([...new Set([...loadLog(), ...days])].sort()));
+}
+function drawLog() {
+  const days = loadLog().reverse(); // newest first
+  $("logCount").textContent = days.length ? `${days.length} ${days.length === 1 ? "day" : "days"} completed` : "No days completed yet";
+  $("log").replaceChildren(...days.map((day) => {
+    const row = document.createElement("li"), date = document.createElement("span"), mark = document.createElement("span");
+    date.textContent = new Date(day + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    mark.textContent = "✓";
+    mark.className = "done";
+    row.append(date, mark);
+    return row;
+  }));
+}
+
 // The widget's link carries the counts it has saved, because Safari tabs do not all share storage
 function mergeFromWidget() {
   const sent = new URLSearchParams(location.search);
@@ -129,6 +162,8 @@ function mergeFromWidget() {
     if (sent.has("miles")) quest.miles = Math.max(quest.miles, parseFloat(sent.get("miles")) || 0);
     localStorage.setItem("quest", JSON.stringify(quest));
   }
+  const days = (sent.get("log") ?? "").match(/\d{6}/g) ?? [];
+  addToLog(days.map((d) => `20${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4)}`).filter((d) => !isNaN(new Date(d + "T12:00"))));
   if (location.search) history.replaceState(null, "", location.pathname);
   return sent.has("run"); // the widget's Start run button
 }
@@ -150,6 +185,8 @@ function drawGoals() {
   $("run").classList.toggle("done", ran);
   $("runCount").textContent = `${ran ? "✓ " : ""}[${ran ? MILES : Math.floor(quest.miles * 10) / 10}/${MILES} mi]`;
   $("caution").hidden = !left && ran;
+  if (!left && ran) addToLog([quest.day]);
+  drawLog();
   $("complete").hidden = !$("caution").hidden;
   $("timer").hidden = $("caution").hidden; // no deadline once the quest is done
   $("send").hidden = !Object.keys(NAMES).some((k) => quest[k] > 0) && !(quest.miles > 0);

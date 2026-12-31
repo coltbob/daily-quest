@@ -5,6 +5,7 @@ const REPS = 100;
 const MILES = 1;
 const GOAL_TEXT = `${MILES} ${MILES === 1 ? "mile" : "miles"}`;
 const CREDIT = { "2026-12-31": 1.05 }; // a run confirmed another way, for that day only
+const LOGGED = ["2026-12-30", "2026-12-31"]; // days completed before the log existed
 const SLOWEST_PACE = 15; // minutes per mile. Slower than this is walking
 const FASTEST_PACE = 4;  // faster than this is a car or a bike
 const LOCK_STARTS_HOUR = 6; // apps stay open from midnight until 6 AM, whatever is done
@@ -24,11 +25,31 @@ function load() {
 }
 const quest = load();
 quest.miles = Math.max(quest.miles, CREDIT[today] ?? 0);
-const save = () => files.writeString(path, JSON.stringify(quest));
 const isDone = () => Object.keys(NAMES).every((k) => quest[k] >= REPS) && quest.miles >= MILES;
 
+// Every completed day, kept in its own file because the quest file starts over each day
+const logPath = files.joinPath(files.documentsDirectory(), "daily-quest-log.json");
+function loadLog() {
+  try {
+    return [...new Set([...LOGGED, ...JSON.parse(files.readString(logPath))])];
+  } catch (e) {} // no log yet
+  return [...LOGGED];
+}
+const log = loadLog();
+function logToday() {
+  if (!isDone()) return;
+  if (!log.includes(today)) log.push(today);
+  files.writeString(logPath, JSON.stringify(log));
+}
+logToday();
+function save() {
+  files.writeString(path, JSON.stringify(quest));
+  logToday();
+}
+
 // The quest page with the saved counts attached, so it shows them in any browser tab
-const pageLink = () => `${PAGE}?day=${quest.day}&pushups=${quest.pushups}&situps=${quest.situps}&squats=${quest.squats}&miles=${quest.miles.toFixed(2)}`;
+const pageLink = () => `${PAGE}?day=${quest.day}&pushups=${quest.pushups}&situps=${quest.situps}&squats=${quest.squats}&miles=${quest.miles.toFixed(2)}`
+  + `&log=${log.map((day) => day.slice(2).replace(/-/g, "")).join("")}`; // six digits a day: YYMMDD
 
 // total = miles walked and run so far today, from Apple Health
 function trackRun(total) {
