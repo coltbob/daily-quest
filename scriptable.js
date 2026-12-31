@@ -4,7 +4,7 @@ const PAGE = "https://coltbob.github.io/daily-quest/";
 const REPS = 100;
 const MILES = 1;
 const GOAL_TEXT = `${MILES} ${MILES === 1 ? "mile" : "miles"}`;
-const CREDIT = { "2026-12-30": 1.8 }; // a run confirmed another way, for that day only
+const CREDIT = { "2026-12-31": 1.05 }; // a run confirmed another way, for that day only
 const SLOWEST_PACE = 15; // minutes per mile. Slower than this is walking
 const FASTEST_PACE = 4;  // faster than this is a car or a bike
 const LOCK_STARTS_HOUR = 6; // apps stay open from midnight until 6 AM, whatever is done
