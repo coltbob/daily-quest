@@ -242,8 +242,11 @@ function drawWidget(family) {
 
   if (large) {
     w.addSpacer();
-    if (done) centered((row) => add(row, "YOUR APPS ARE UNLOCKED", GREEN, 13));
-    else {
+    if (done) {
+      centered((row) => add(row, "YOUR APPS ARE UNLOCKED", GREEN, 13));
+      w.addSpacer(4);
+      centered((row) => add(row, "NEW QUEST AT MIDNIGHT", WHITE, 13));
+    } else {
       centered((row) => {
         add(row, "CAUTION!", RED, 13);
         add(row, " - IF THE DAILY QUEST REMAINS", WHITE, 13);
@@ -251,15 +254,14 @@ function drawWidget(family) {
       centered((row) => add(row, "INCOMPLETE, PENALTIES WILL BE GIVEN.", WHITE, 13));
     }
     w.addSpacer();
-    const foot = w.addStack();
-    foot.setPadding(0, 62, 0, 62); // between the corner flourishes
-    foot.centerAlignContent();
-    if (quest.miles >= MILES) foot.addSpacer();
-    addTimeLeft(foot, 17);
-    if (quest.miles >= MILES) foot.addSpacer();
-    else {
+    if (!done) {
+      const foot = w.addStack();
+      foot.setPadding(0, 62, 0, 62); // between the corner flourishes
+      foot.centerAlignContent();
       foot.addSpacer();
-      addRunButton(foot, 14);
+      addTimeLeft(foot, 17);
+      foot.addSpacer();
+      if (quest.miles < MILES) addRunButton(foot, 14);
     }
   }
   w.refreshAfterDate = new Date(Math.min(now.getTime() + 15 * 60000, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()));
