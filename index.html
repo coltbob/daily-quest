@@ -48,9 +48,18 @@
   details[open] summary::after { transform: translateY(2px) rotate(225deg); }
   details p { margin: 4px 0 12px; }
   #timer, #complete, #send { margin-bottom: 14px; }
-  #logCount { text-align: center; }
-  #log { max-height: 240px; overflow-y: auto; margin: 0; padding: 0 8px; list-style: none; }
-  #log li { display: flex; justify-content: space-between; padding: 6px 0; }
+  #logCount { text-align: center; margin-top: 10px; }
+  #months { display: flex; align-items: center; justify-content: space-between; }
+  #months button { width: 40px; height: 44px; border: 0; background: none; color: #8fe3ff; font: 400 26px/1 "Exo 2", system-ui, sans-serif; }
+  #months button:disabled { opacity: .25; cursor: default; }
+  #month { font-size: 17px; font-weight: 600; color: #f2f9ff; white-space: nowrap; }
+  #weekdays, #days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
+  #weekdays { font-size: 12px; margin: 4px 0; }
+  #days div { height: 44px; padding-top: 3px; border: 1px solid transparent; background: #0a142059; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+  #days .plain { color: #cfe4f399; }
+  #days .today { border-color: #45c4ec; }
+  #days svg { display: block; width: 17px; height: 17px; margin: 2px auto 0; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .missed svg { color: #ff6a5e; } .completed svg { color: #5dfa62; } .pending svg { color: #ffd36b; }
   #train, #runner { position: fixed; inset: 0; background: #000; }
   #train video { width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }
   #hud { position: absolute; inset: auto 0 0; padding: 16px 16px max(20px, env(safe-area-inset-bottom)); text-align: center; background: #0a1420d9; }
@@ -83,8 +92,16 @@
   <a class="button" id="send" hidden>Save to widget</a>
   <details>
     <summary>Quest log</summary>
+    <div id="months">
+      <button data-step="-12" aria-label="Previous year">«</button>
+      <button data-step="-1" aria-label="Previous month">‹</button>
+      <span id="month" role="status"></span>
+      <button data-step="1" aria-label="Next month">›</button>
+      <button data-step="12" aria-label="Next year">»</button>
+    </div>
+    <div id="weekdays" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+    <div id="days"></div>
     <p id="logCount"></p>
-    <ul id="log"></ul>
   </details>
   <details>
     <summary>How it works</summary>
@@ -140,17 +157,34 @@ function loadLog() {
 function addToLog(days) {
   localStorage.setItem("questLog", JSON.stringify([...new Set([...loadLog(), ...days])].sort()));
 }
+
+const ICONS = { completed: "M4 13L9.5 18.5L20 6.5", missed: "M6 6L18 18M18 6L6 18", pending: "M6 3H18M6 21H18M7.5 3C7.5 9 16.5 15 16.5 21M16.5 3C16.5 9 7.5 15 7.5 21" };
+const monthNumber = (day) => day.slice(0, 4) * 12 + (day.slice(5, 7) - 1); // months since year 0
+let shownMonth = null; // null follows the current month
+
 function drawLog() {
-  const days = loadLog().reverse(); // newest first
-  $("logCount").textContent = days.length ? `${days.length} ${days.length === 1 ? "day" : "days"} completed` : "No days completed yet";
-  $("log").replaceChildren(...days.map((day) => {
-    const row = document.createElement("li"), date = document.createElement("span"), mark = document.createElement("span");
-    date.textContent = new Date(day + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-    mark.textContent = "✓";
-    mark.className = "done";
-    row.append(date, mark);
-    return row;
-  }));
+  const log = loadLog(), now = today(), first = log[0] ?? now; // nothing before the first completed day counts as missed
+  const shown = shownMonth ?? monthNumber(now), year = Math.floor(shown / 12), month = shown % 12;
+  $("month").textContent = new Date(year, month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  $("logCount").textContent = `${log.length} ${log.length === 1 ? "day" : "days"} completed`;
+  // From January of the first year to December of this year
+  const from = first.slice(0, 4) * 12, to = now.slice(0, 4) * 12 + 11;
+  for (const button of $("months").querySelectorAll("button")) {
+    const target = shown + Number(button.dataset.step);
+    button.disabled = target < from || target > to;
+    button.onclick = () => { shownMonth = target; drawLog(); };
+  }
+  const cells = Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => {
+    const day = `${year}-${String(month + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`;
+    const state = log.includes(day) ? "completed" : day === now ? "pending" : day > first && day < now ? "missed" : "plain";
+    const cell = document.createElement("div");
+    cell.className = state + (day === now ? " today" : "");
+    cell.textContent = i + 1;
+    if (ICONS[state]) cell.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" role="img" aria-label="${state}"><path d="${ICONS[state]}"/></svg>`);
+    return cell;
+  });
+  cells[0].style.gridColumnStart = new Date(year, month, 1).getDay() + 1;
+  $("days").replaceChildren(...cells);
 }
 
 // The widget's link carries the counts it has saved, because Safari tabs do not all share storage
