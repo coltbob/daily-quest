@@ -114,7 +114,7 @@ function drawLockScreen() {
 }
 
 const WHITE = "#f2f9ff", GREEN = "#5dfa62", RED = "#ff5a4f", CYAN = "#45c4ec";
-const CORNER = "M2 46V2H46M6 40C6 25 15 19 21 23C26 27 21 33 17 30M40 6C25 6 19 15 23 21C27 26 33 21 30 17M6 6C16 7 23 13 25 25C13 23 7 16 6 6M6 60C6 50 14 46 17 51C19 55 14 57 12 54M60 6C50 6 46 14 51 17C55 19 57 14 54 12";
+const FLOURISH = "M0 0C10 1 17 7 19 19C7 17 1 10 0 0M-4 44C-4 24 7 14 14 18C19 22 14 28 10 25M44 -4C24 -4 14 7 18 14C22 19 28 14 25 10M-4 58C-4 48 3 45 6 49C8 53 3 55 1 52M58 -4C48 -4 45 3 49 6C53 8 55 3 52 1";
 const CREST = "M0 40C14 40 22 34 26 26M120 40C106 40 98 34 94 26M26 40C26 18 40 4 60 4C80 4 94 18 94 40M36 40C36 24 46 13 60 13C74 13 84 24 84 40M60 4V13M60 40C54 34 54 26 60 19C66 26 66 34 60 40M60 40C50 38 44 32 45 24C52 26 57 31 60 40M60 40C70 38 76 32 75 24C68 26 63 31 60 40M12 40C10 32 18 28 21 33M108 40C110 32 102 28 99 33";
 
 // Draws SVG path text (only M, V, H and C) at x, y. scaleX and scaleY can be negative to mirror it
@@ -135,25 +135,27 @@ function drawPath(canvas, text, x, y, scaleX, scaleY) {
   canvas.strokePath();
 }
 
-// Dark blue panel with a flourish in each corner. iOS scales it to the widget
-function drawPanel(width, height, corner, crest) {
+function drawImage(width, height, draw) {
   const canvas = new DrawContext();
   canvas.size = new Size(width, height);
-  canvas.opaque = true;
+  canvas.opaque = false;
   canvas.respectScreenScale = true; // sharp lines on iPhone screens
-  const top = [10, 20, 32], bottom = [33, 73, 111];
-  for (let y = 0; y < height; y++) {
-    const hex = top.map((c, i) => Math.round(c + (bottom[i] - c) * y / height).toString(16).padStart(2, "0")).join("");
-    canvas.setFillColor(new Color("#" + hex));
-    canvas.fillRect(new Rect(0, y, width, 1));
-  }
   canvas.setStrokeColor(new Color(CYAN));
   canvas.setLineWidth(1.3);
-  const inset = 11, s = corner / 64; // the inset keeps clear of the widget's round corners
-  for (const [x, sx] of [[inset, s], [width - inset, -s]])
-    for (const [y, sy] of [[inset, s], [height - inset, -s]]) drawPath(canvas, CORNER, x, y, sx, sy);
-  if (crest) drawPath(canvas, CREST, width / 2 - 42, 9, 0.7, 0.7);
+  draw(canvas);
   return canvas.getImage();
+}
+
+// One corner piece, for the very corner of the widget. The outer line runs beside the widget's round edge.
+const WIDGET_RADIUS = 29, INSET = 7; // points, measured from a screenshot
+function drawCorner(size, right, low) {
+  return drawImage(size, size, (canvas) => {
+    const x = right ? size : 0, y = low ? size : 0, sx = right ? -1 : 1, sy = low ? -1 : 1;
+    const end = WIDGET_RADIUS, bend = INSET + (WIDGET_RADIUS - INSET) * 0.448; // 0.448 makes a quarter circle
+    drawPath(canvas, `M${INSET} ${size}V${end}C${INSET} ${bend} ${bend} ${INSET} ${end} ${INSET}H${size}`, x, y, sx, sy);
+    const start = INSET + 9, scale = (size - start) / 60;
+    drawPath(canvas, FLOURISH, x + start * sx, y + start * sy, scale * sx, scale * sy);
+  });
 }
 
 function drawWidget(family) {
@@ -161,8 +163,13 @@ function drawWidget(family) {
   const w = new ListWidget();
   const small = family === "small", large = family === "large", done = isDone();
   w.url = pageLink();
-  w.backgroundImage = large ? drawPanel(364, 382, 46, true) : drawPanel(small ? 170 : 364, 170, small ? 20 : 30, false);
-  w.setPadding(large ? 40 : 16, 0, large ? 22 : 14, 0);
+  w.setPadding(0, 0, 0, 0);
+  const background = new LinearGradient();
+  background.colors = [new Color("#0a1420"), new Color("#21496f")];
+  background.locations = [0, 1];
+  background.startPoint = new Point(0, 0);
+  background.endPoint = new Point(0, 1);
+  w.backgroundGradient = background;
   const add = (stack, text, color, size) => {
     const t = stack.addText(text);
     t.textColor = new Color(color);
@@ -177,6 +184,25 @@ function drawWidget(family) {
     fill(row);
     row.addSpacer();
     return row;
+  };
+  // A row along the top or bottom edge: corner piece, something in the middle, corner piece
+  const cornerSize = large ? 46 : small ? 28 : 34;
+  const addEdge = (low, fill) => {
+    const edge = w.addStack();
+    edge.size = new Size(0, cornerSize);
+    const addCorner = (right) => {
+      edge.addImage(drawCorner(cornerSize, right, low)).imageSize = new Size(cornerSize, cornerSize);
+    };
+    addCorner(false);
+    edge.addSpacer();
+    if (fill) {
+      const middle = edge.addStack();
+      middle.size = new Size(0, cornerSize);
+      middle.centerAlignContent();
+      fill(middle);
+      edge.addSpacer();
+    }
+    addCorner(true);
   };
   const addIcon = (stack, name, color, size) => {
     const icon = stack.addImage(SFSymbol.named(name).image);
@@ -215,15 +241,18 @@ function drawWidget(family) {
     });
   };
 
-  const title = centered((row) => {
+  const fillTitle = (row) => {
     if (done && !small) {
       addIcon(row, "checkmark.circle", GREEN, large ? 22 : 17);
       row.addSpacer(8);
     }
     add(row, !done ? "QUEST INFO" : small ? "COMPLETE" : "QUEST COMPLETE", done ? GREEN : WHITE, large ? 21 : small ? 14 : 17);
-  });
-
+  };
   if (large) {
+    addEdge(false, (middle) => {
+      middle.addImage(drawImage(86, 32, (canvas) => drawPath(canvas, CREST, 1, 2, 0.7, 0.7))).imageSize = new Size(86, 32);
+    });
+    const title = centered(fillTitle);
     title.setPadding(5, 0, 5, 0);
     const glow = new LinearGradient();
     glow.colors = [new Color(CYAN, 0), new Color(CYAN, 0.35), new Color(CYAN, 0)];
@@ -231,13 +260,16 @@ function drawWidget(family) {
     glow.startPoint = new Point(0, 0);
     glow.endPoint = new Point(1, 0);
     title.backgroundGradient = glow;
-    w.addSpacer(10);
+    w.addSpacer(8);
     centered((row) => add(row, "DAILY QUEST - TRAIN TO BECOME", WHITE, 13));
     centered((row) => add(row, "A FORMIDABLE COMBATANT", WHITE, 13));
     w.addSpacer();
     centered((row) => add(row, "GOALS", GREEN, 17));
-    w.addSpacer(8);
-  } else w.addSpacer(small ? 8 : 10);
+    w.addSpacer(6);
+  } else {
+    addEdge(false, fillTitle);
+    w.addSpacer();
+  }
 
   const body = w.addStack();
   body.centerAlignContent();
@@ -271,17 +303,15 @@ function drawWidget(family) {
       });
       centered((row) => add(row, "INCOMPLETE, PENALTIES WILL BE GIVEN.", WHITE, 13));
     }
-    w.addSpacer();
-    if (!done) {
-      const foot = w.addStack();
-      foot.setPadding(0, 62, 0, 62); // between the corner flourishes
-      foot.centerAlignContent();
-      foot.addSpacer();
-      addTimeLeft(foot, 17);
-      foot.addSpacer();
-      if (quest.miles < MILES) addRunButton(foot, 14);
-    }
   }
+  w.addSpacer();
+  addEdge(true, large && !done ? (foot) => {
+    addTimeLeft(foot, 17);
+    if (quest.miles < MILES) {
+      foot.addSpacer(24);
+      addRunButton(foot, 14);
+    }
+  } : null);
   w.refreshAfterDate = new Date(Math.min(now.getTime() + 15 * 60000, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()));
   return w;
 }
