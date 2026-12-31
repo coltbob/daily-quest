@@ -55,11 +55,13 @@ function trackRun(total) {
   return `Run complete: ${miles.toFixed(2)} miles at ${pace.toFixed(1)} minutes per mile.`;
 }
 
-function saveReps(sent) {
-  if (sent.day !== today) return "Those reps are from another day.";
+function saveProgress(sent) {
+  if (sent.day !== today) return "That progress is from another day.";
   for (const k in NAMES) quest[k] = Math.max(quest[k], Math.min(REPS, parseInt(sent[k], 10) || 0));
+  quest.miles = Math.max(quest.miles, parseFloat(sent.miles) || 0); // from the page's GPS run tracker
+  if (quest.miles >= MILES) quest.run = null;
   save();
-  return isDone() ? "Daily quest complete. Your apps are unlocked." : "Reps saved.";
+  return isDone() ? "Daily quest complete. Your apps are unlocked." : "Progress saved.";
 }
 
 // The Lock Screen gives about 160 x 72 points: a title and two rows of two goals
@@ -105,8 +107,20 @@ function drawWidget(family) {
     t.minimumScaleFactor = 0.7;
     return t;
   };
-  add(w, isDone() ? "QUEST COMPLETE" : "DAILY QUEST", isDone() ? "#6df58a" : "#7fe0ff", Font.boldSystemFont(large ? 24 : small ? 13 : 17));
-  w.addSpacer(large ? 20 : 8);
+  const top = w.addStack();
+  top.centerAlignContent();
+  add(top, isDone() ? "QUEST COMPLETE" : "DAILY QUEST", isDone() ? "#6df58a" : "#7fe0ff", Font.boldSystemFont(large ? 24 : small ? 13 : 17));
+  // Small widgets can only open one link, so they have no button
+  if (!small && quest.miles < MILES) {
+    top.addSpacer();
+    const button = top.addStack();
+    button.setPadding(5, 12, 5, 12);
+    button.cornerRadius = 12;
+    button.backgroundColor = new Color("#2fa9d6");
+    button.url = pageLink() + "&run=1";
+    add(button, "Start run", "#04121f", Font.boldSystemFont(large ? 16 : 13));
+  }
+  w.addSpacer(large ? 20 : small ? 8 : 5);
   const rows = Object.keys(NAMES).map((k) => [NAMES[k], `${quest[k]}/${REPS}`, quest[k] >= REPS]);
   rows.push(["Run", `${Math.min(MILES, Math.floor(quest.miles * 10) / 10)}/${MILES} mi`, quest.miles >= MILES]);
   for (const [name, count, done] of rows) {
@@ -143,7 +157,7 @@ if (config.runsInWidget) {
 } else if (args.queryParameters.day) {
   const alert = new Alert();
   alert.title = "Daily Quest";
-  alert.message = saveReps(args.queryParameters);
+  alert.message = saveProgress(args.queryParameters);
   alert.addAction("OK");
   await alert.present();
 } else {

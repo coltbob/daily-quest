@@ -24,12 +24,19 @@
   a.send { justify-content: center; background: #2fa9d6; color: #04121f; font-weight: 600; }
   .done { color: #6df58a; }
   .note { font-size: 15px; color: #a9c6dc; margin-top: 18px; }
-  #train { position: fixed; inset: 0; background: #000; }
+  #train, #runner { position: fixed; inset: 0; background: #000; }
   #train video { width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }
   #hud { position: absolute; inset: auto 0 0; padding: 16px 16px max(20px, env(safe-area-inset-bottom)); text-align: center; background: #081220d9; }
   #count { font-size: 84px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   #message { font-size: 21px; margin: 6px 0 12px; min-height: 30px; }
-  #stop { width: 100%; min-height: 48px; border: 0; background: #2fa9d6; color: #04121f; font: 600 18px system-ui; }
+  #runner { background: #081220; display: flex; flex-direction: column; justify-content: center; text-align: center;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+  #miles { font-size: 110px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  #clock { font-size: 28px; margin: 22px 0; font-variant-numeric: tabular-nums; }
+  #runMessage { font-size: 20px; min-height: 60px; }
+  #awake { color: #ffd36b; min-height: 52px; margin: 12px 0; }
+  #finish { min-height: 64px !important; }
+  #stop, #finish { width: 100%; min-height: 48px; border: 0; background: #2fa9d6; color: #04121f; font: 600 18px system-ui; }
 </style>
 </head>
 <body>
@@ -37,10 +44,11 @@
   <h1>DAILY QUEST</h1>
   <p class="sub center" id="status"></p>
   <div id="goals"></div>
-  <a class="goal" id="run" href="shortcuts://run-shortcut?name=Quest%20Run"><span id="runName">Run: start or finish</span><span id="runCount">1 mile</span></a>
-  <a class="goal send" id="send" hidden>Save reps to widget</a>
+  <button class="goal" id="run"><span id="runName">Start run</span><span id="runCount">1 mile</span></button>
+  <a class="goal send" id="send" hidden>Save to widget</a>
   <p class="note">Tap an exercise, then prop your phone up so it sees your whole body from the side. Video is processed on your phone and never saved or uploaded.</p>
-  <p class="note">The run, widget and app lock need a <a href="setup.html">one-time setup</a>.</p>
+  <p class="note">The run uses GPS while this page is open, so keep the screen on. Want your phone locked instead? <a href="shortcuts://run-shortcut?name=Quest%20Run">Track with Apple Health</a>, once to start and once to finish.</p>
+  <p class="note">The widget and app lock need a <a href="setup.html">one-time setup</a>.</p>
 </main>
 <section id="train" hidden>
   <video id="video" playsinline muted></video>
@@ -50,12 +58,22 @@
     <button id="stop">Stop and save</button>
   </div>
 </section>
+<section id="runner" hidden>
+  <div id="miles">0.00</div>
+  <p>miles</p>
+  <p id="clock">0:00</p>
+  <p id="runMessage" role="status"></p>
+  <p id="awake"></p>
+  <button id="finish">Finish run</button>
+</section>
 <script src="reps.js"></script>
+<script src="run.js"></script>
 <script type="module">
 const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const GOAL = 100;
 const MILES = 1; // keep the same as in scriptable.js
+const SLOWEST_PACE = 15; // minutes per mile, same as in scriptable.js
 const NAMES = { pushups: "Push-ups", situps: "Sit-ups", squats: "Squats" };
 const $ = (id) => document.getElementById(id);
 
@@ -74,10 +92,11 @@ function mergeFromWidget() {
   if (sent.get("day") === today()) {
     const quest = load();
     for (const key in NAMES) quest[key] = Math.max(quest[key], Math.min(GOAL, parseInt(sent.get(key), 10) || 0));
-    if (sent.has("miles")) quest.miles = parseFloat(sent.get("miles")) || 0;
+    if (sent.has("miles")) quest.miles = Math.max(quest.miles, parseFloat(sent.get("miles")) || 0);
     localStorage.setItem("quest", JSON.stringify(quest));
   }
   if (location.search) history.replaceState(null, "", location.pathname);
+  return sent.has("run"); // the widget's Start run button
 }
 
 function drawGoals() {
@@ -95,10 +114,10 @@ function drawGoals() {
   const left = Object.keys(NAMES).filter((k) => quest[k] < GOAL).length;
   const ran = quest.miles >= MILES;
   $("run").classList.toggle("done", ran);
-  $("runName").textContent = ran ? "Run" : "Run: start or finish";
+  $("runName").textContent = ran ? "Run" : "Start run";
   $("runCount").textContent = ran ? "✓ Done" : quest.miles > 0 ? `${(Math.floor(quest.miles * 10) / 10).toFixed(1)} / ${MILES} mi` : "1 mile";
   $("status").textContent = !left && ran ? "Quest complete" : left ? `${left} strength ${left === 1 ? "goal" : "goals"} left today` : "Only the run is left";
-  $("send").hidden = !Object.keys(NAMES).some((k) => quest[k] > 0);
+  $("send").hidden = !Object.keys(NAMES).some((k) => quest[k] > 0) && !(quest.miles > 0);
   $("send").href = "scriptable:///run/Daily%20Quest?" + new URLSearchParams(quest);
 }
 
@@ -185,12 +204,118 @@ function stop() {
 }
 
 $("stop").onclick = stop;
+
+// ---- Run tracker. The run in progress lives in localStorage, so a reload picks it up again.
+let watchId = null, ticker, runLock, signal = "";
+const RUN_KEY = "run", RUN_EXPIRES = 3 * 3600000;
+function loadRun() {
+  try {
+    const run = JSON.parse(localStorage.getItem(RUN_KEY));
+    if (run && Date.now() - (run.last ?? run).time < RUN_EXPIRES) return run;
+  } catch {}
+  return null;
+}
+const saveRun = (run) => localStorage.setItem(RUN_KEY, JSON.stringify(run));
+
+// iPhones may refuse this until the screen has been tapped, so every tap tries again
+async function keepAwake(tapped) {
+  if (!runLock || runLock.released) {
+    try { runLock = await navigator.wakeLock.request("screen"); } catch { runLock = null; }
+    if (watchId === null) { runLock?.release(); runLock = null; }
+  }
+  $("awake").textContent = runLock ? "" : tapped ? "Your phone will not keep the screen on. Turn off Low Power Mode, or keep tapping the screen."
+    : "Tap the screen once so it stays on.";
+}
+
+function startRun() {
+  if (!loadRun()) saveRun({ time: Date.now() }); // waiting for the first good fix
+  $("runner").hidden = false;
+  signal = "Finding GPS...";
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(onFix, onFixError, { enableHighAccuracy: true, maximumAge: 0 });
+  clearInterval(ticker);
+  ticker = setInterval(drawRun, 1000);
+  keepAwake();
+  drawRun();
+}
+
+function onFix({ coords }) {
+  if (watchId === null) return;
+  const saved = loadRun();
+  const run = Run.step(saved?.last ? saved : null, { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, time: Date.now() });
+  signal = coords.accuracy <= Run.WORST_ACCURACY ? ""
+    : coords.accuracy > 500 ? "Turn on Precise Location for Safari in iPhone Settings."
+    : "Weak GPS signal. Get out in the open.";
+  if (run) {
+    if (!run.done && run.miles >= MILES && Run.pace(run, Date.now()) <= SLOWEST_PACE) {
+      run.done = true;
+      creditRun(run.miles);
+      if (audio) beep(1320, 0.8);
+    }
+    saveRun(run);
+  }
+  drawRun();
+}
+
+function onFixError(error) {
+  signal = error.code === 1 ? "Location is blocked. Allow it for this page in Safari, then start again." : "Lost GPS. Still trying...";
+  drawRun();
+}
+
+function creditRun(miles) {
+  const quest = load();
+  quest.miles = Math.max(quest.miles, miles);
+  localStorage.setItem("quest", JSON.stringify(quest));
+}
+
+function drawRun() {
+  const run = loadRun(), miles = run?.miles ?? 0;
+  const seconds = run?.at ? Math.floor((Date.now() - run.at) / 1000) : 0;
+  const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const pace = miles > 0.05 ? Run.pace(run, Date.now()) : 0;
+  $("miles").textContent = (Math.floor(miles * 100) / 100).toFixed(2);
+  $("miles").classList.toggle("done", !!run?.done);
+  $("clock").textContent = time(seconds) + (pace ? ` · ${time(pace * 60)} per mile` : "");
+  $("runMessage").textContent = run?.done ? "Goal complete! Tap Finish run."
+    : signal || (pace > SLOWEST_PACE ? `Speed up: it only counts under ${SLOWEST_PACE} minutes per mile.` : "Tracking your run");
+}
+
+function finishRun() {
+  const run = loadRun(), miles = run?.miles ?? 0;
+  if (miles > 0 && !run.done && !confirm(`Finish at ${miles.toFixed(2)} miles? The goal is not done yet.`)) return;
+  navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  clearInterval(ticker);
+  runLock?.release();
+  runLock = null;
+  localStorage.removeItem(RUN_KEY);
+  $("runner").hidden = true;
+  // An unfinished or too slow run shows as progress, but never as done
+  if (miles > 0) creditRun(run.done ? miles : Math.min(miles, MILES - 0.01));
+  drawGoals();
+  if (miles > 0) location.href = $("send").href;
+}
+
+$("run").onclick = () => {
+  audio ??= new AudioContext();
+  audio.resume();
+  startRun();
+};
+$("runner").onclick = () => {
+  if (watchId === null) return;
+  audio ??= new AudioContext();
+  audio.resume();
+  keepAwake(true);
+};
+$("finish").onclick = finishRun;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && !$("train").hidden) stop();
   else drawGoals();
+  if (!document.hidden && watchId !== null) startRun(); // iPhones stop GPS and the wake lock in the background
 });
-mergeFromWidget();
+const startNow = mergeFromWidget();
 drawGoals();
+if (startNow || loadRun()) startRun();
 </script>
 </body>
 </html>
