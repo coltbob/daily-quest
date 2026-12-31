@@ -4,58 +4,92 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Daily Quest</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&display=swap">
 <style>
   * { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
-  body { min-height: 100dvh; background: #081220; color: #eaf6ff; font: 17px/1.4 system-ui, sans-serif;
-    padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
-  main { max-width: 460px; margin: auto; border: 1px solid #2fa9d6; background: #10253f; padding: 24px 18px; }
-  h1 { font-size: 24px; text-align: center; letter-spacing: .06em; }
-  .center { text-align: center; }
-  .sub { color: #a9c6dc; margin: 6px 0 20px; }
-  .goal { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 58px; padding: 0 14px;
-    margin-top: 10px; background: #18365a; color: inherit; border: 0; font: inherit; font-size: 18px; text-align: left; }
-  button { cursor: pointer; }
-  button:focus-visible { outline: 3px solid #7fe0ff; outline-offset: 2px; }
+  body { min-height: 100dvh; background: #050b14; color: #f2f9ff; font: 500 17px/1.4 "Exo 2", system-ui, sans-serif;
+    display: flex; padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); }
+  main { position: relative; width: 100%; max-width: 460px; margin: auto; padding: 50px 26px 44px;
+    background: linear-gradient(#0a1420, #16324f 55%, #21496f); box-shadow: 0 0 34px #2f9fd640; }
+  .corner, .crest { position: absolute; fill: none; stroke: #45c4ec; stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
+  .corner { width: 58px; height: 58px; top: 5px; left: 5px; }
+  .tr { left: auto; right: 5px; transform: scaleX(-1); }
+  .bl { top: auto; bottom: 5px; transform: scaleY(-1); }
+  .br { top: auto; left: auto; bottom: 5px; right: 5px; transform: scale(-1); }
+  .crest { width: 114px; height: 40px; top: 10px; left: calc(50% - 57px); }
+  h1 { display: flex; justify-content: center; align-items: center; gap: 14px; height: 54px; margin: 0 -26px; font-size: 25px; font-weight: 600;
+    letter-spacing: .05em; text-shadow: 0 0 12px #8fdcff90; border: solid #45c4ec80; border-width: 1px 0;
+    background: linear-gradient(90deg, #2f9fd600, #2f9fd64d 50%, #2f9fd600); }
+  h1 span { display: grid; place-items: center; width: 32px; height: 28px; border: 2px solid; border-radius: 50%; color: #ff6a5e; font-size: 19px; text-shadow: none; }
+  h2 { margin: 26px 0 8px; font-size: 20px; font-weight: 600; letter-spacing: .05em; text-align: center; color: #5dfa62; }
+  .caps { text-transform: uppercase; text-align: center; letter-spacing: .02em; }
+  .sub { margin-top: 24px; }
+  .goal { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 50px; padding: 0 8px;
+    background: none; color: inherit; border: 0; font: inherit; font-size: 20px; text-transform: uppercase; }
+  .goal:active { background: #45c4ec33; }
   .goal span:last-child { font-variant-numeric: tabular-nums; }
-  a { color: #7fe0ff; }
-  .goal { text-decoration: none; }
-  a.goal:not(.done) { color: inherit; }
-  a.send { justify-content: center; background: #2fa9d6; color: #04121f; font-weight: 600; }
-  .done { color: #6df58a; }
-  .note { font-size: 15px; color: #a9c6dc; margin-top: 18px; }
+  button { cursor: pointer; }
+  button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid #8fe3ff; outline-offset: 2px; }
+  a { color: #8fe3ff; }
+  .done { color: #5dfa62; }
+  #caution, #complete { margin-top: 26px; }
+  #caution b { color: #ff5a4f; font-weight: 700; }
+  #timer { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; font-size: 22px; font-variant-numeric: tabular-nums; }
+  #timer svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .button { display: grid; place-items: center; width: 100%; min-height: 50px; border: 1px solid #45c4ec; background: #45c4ec2e; color: #f2f9ff;
+    font: 600 18px "Exo 2", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; }
+  #send { margin-top: 22px; }
+  details { margin-top: 18px; font-size: 15px; color: #cfe4f3; }
+  summary { min-height: 44px; display: flex; justify-content: center; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ""; width: 7px; height: 7px; border: solid; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+  details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+  details p { margin: 4px 0 12px; }
   #train, #runner { position: fixed; inset: 0; background: #000; }
   #train video { width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }
-  #hud { position: absolute; inset: auto 0 0; padding: 16px 16px max(20px, env(safe-area-inset-bottom)); text-align: center; background: #081220d9; }
+  #hud { position: absolute; inset: auto 0 0; padding: 16px 16px max(20px, env(safe-area-inset-bottom)); text-align: center; background: #0a1420d9; }
   #count { font-size: 84px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   #message { font-size: 21px; margin: 6px 0 12px; min-height: 30px; }
-  #runner { background: #081220; display: flex; flex-direction: column; justify-content: center; text-align: center;
+  #runner { background: linear-gradient(#0a1420, #16324f 55%, #21496f); display: flex; flex-direction: column; justify-content: center; text-align: center;
     padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
   #miles { font-size: 110px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   #clock { font-size: 28px; margin: 22px 0; font-variant-numeric: tabular-nums; }
   #runMessage { font-size: 20px; min-height: 60px; }
   #awake { color: #ffd36b; min-height: 52px; margin: 12px 0; }
-  #finish { min-height: 64px !important; }
-  #stop, #finish { width: 100%; min-height: 48px; border: 0; background: #2fa9d6; color: #04121f; font: 600 18px system-ui; }
+  #finish { min-height: 64px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>DAILY QUEST</h1>
-  <p class="sub center" id="status"></p>
+  <svg class="corner" viewBox="0 0 64 64" aria-hidden="true"><path id="flourish" d="M2 46V2H46M6 40C6 25 15 19 21 23C26 27 21 33 17 30M40 6C25 6 19 15 23 21C27 26 33 21 30 17M6 6C16 7 23 13 25 25C13 23 7 16 6 6M6 60C6 50 14 46 17 51C19 55 14 57 12 54M60 6C50 6 46 14 51 17C55 19 57 14 54 12"/></svg>
+  <svg class="corner tr" viewBox="0 0 64 64" aria-hidden="true"><use href="#flourish"/></svg>
+  <svg class="corner bl" viewBox="0 0 64 64" aria-hidden="true"><use href="#flourish"/></svg>
+  <svg class="corner br" viewBox="0 0 64 64" aria-hidden="true"><use href="#flourish"/></svg>
+  <svg class="crest" viewBox="0 0 120 42" aria-hidden="true"><path d="M0 40C14 40 22 34 26 26M120 40C106 40 98 34 94 26M26 40C26 18 40 4 60 4C80 4 94 18 94 40M36 40C36 24 46 13 60 13C74 13 84 24 84 40M60 4V13M60 40C54 34 54 26 60 19C66 26 66 34 60 40M60 40C50 38 44 32 45 24C52 26 57 31 60 40M60 40C70 38 76 32 75 24C68 26 63 31 60 40M12 40C10 32 18 28 21 33M108 40C110 32 102 28 99 33"/></svg>
+  <h1><span aria-hidden="true">!</span>QUEST INFO</h1>
+  <p class="caps sub">Daily quest - train to become a formidable combatant</p>
+  <h2>GOALS</h2>
   <div id="goals"></div>
-  <button class="goal" id="run"><span id="runName">Start run</span><span id="runCount">1 mile</span></button>
-  <a class="goal send" id="send" hidden>Save to widget</a>
-  <p class="note">Tap an exercise, then prop your phone up so it sees your whole body from the side. Video is processed on your phone and never saved or uploaded.</p>
-  <p class="note">The run uses GPS while this page is open, so keep the screen on. Want your phone locked instead? <a href="shortcuts://run-shortcut?name=Quest%20Run">Track with Apple Health</a>, once to start and once to finish.</p>
-  <p class="note">The widget and app lock need a <a href="setup.html">one-time setup</a>.</p>
+  <button class="goal" id="run"><span>-Run</span><span id="runCount"></span></button>
+  <p class="caps" id="caution"><b>Caution!</b> - If the daily quest remains incomplete, penalties will be given accordingly.</p>
+  <p class="caps done" id="complete" hidden>Quest complete. Your apps unlock once it is saved to the widget.</p>
+  <div id="timer" role="timer" aria-label="Time left today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.5"/><path d="M12 13.5V8.5M10 2h4M12 2v3M19 5l1.5 1.5M5 5L3.5 6.5"/></svg><span id="left"></span></div>
+  <a class="button" id="send" hidden>Save to widget</a>
+  <details>
+    <summary>How it works</summary>
+    <p>Tap an exercise, then prop your phone up so it sees your whole body from the side. Video is processed on your phone and never saved or uploaded.</p>
+    <p>Tap Run to start tracking. It uses GPS while this page is open, so keep the screen on. Want your phone locked instead? <a href="shortcuts://run-shortcut?name=Quest%20Run">Track with Apple Health</a>, once to start and once to finish.</p>
+    <p>The widget and app lock need a <a href="setup.html">one-time setup</a>.</p>
+  </details>
 </main>
 <section id="train" hidden>
   <video id="video" playsinline muted></video>
   <div id="hud">
     <div id="count">0</div>
     <p id="message" role="status"></p>
-    <button id="stop">Stop and save</button>
+    <button id="stop" class="button">Stop and save</button>
   </div>
 </section>
 <section id="runner" hidden>
@@ -64,7 +98,7 @@
   <p id="clock">0:00</p>
   <p id="runMessage" role="status"></p>
   <p id="awake"></p>
-  <button id="finish">Finish run</button>
+  <button id="finish" class="button">Finish run</button>
 </section>
 <script src="reps.js"></script>
 <script src="run.js"></script>
@@ -105,8 +139,8 @@ function drawGoals() {
     const row = document.createElement("button");
     row.className = "goal" + (quest[key] >= GOAL ? " done" : "");
     const name = document.createElement("span"), count = document.createElement("span");
-    name.textContent = NAMES[key];
-    count.textContent = quest[key] >= GOAL ? "✓ Done" : `${quest[key]} / ${GOAL}`;
+    name.textContent = "-" + NAMES[key];
+    count.textContent = `${quest[key] >= GOAL ? "✓ " : ""}[${quest[key]}/${GOAL}]`;
     row.append(name, count);
     row.onclick = () => start(key);
     return row;
@@ -114,12 +148,19 @@ function drawGoals() {
   const left = Object.keys(NAMES).filter((k) => quest[k] < GOAL).length;
   const ran = quest.miles >= MILES;
   $("run").classList.toggle("done", ran);
-  $("runName").textContent = ran ? "Run" : "Start run";
-  $("runCount").textContent = ran ? "✓ Done" : quest.miles > 0 ? `${(Math.floor(quest.miles * 10) / 10).toFixed(1)} / ${MILES} mi` : "1 mile";
-  $("status").textContent = !left && ran ? "Quest complete" : left ? `${left} strength ${left === 1 ? "goal" : "goals"} left today` : "Only the run is left";
+  $("runCount").textContent = `${ran ? "✓ " : ""}[${ran ? MILES : Math.floor(quest.miles * 10) / 10}/${MILES} mi]`;
+  $("caution").hidden = !left && ran;
+  $("complete").hidden = !$("caution").hidden;
   $("send").hidden = !Object.keys(NAMES).some((k) => quest[k] > 0) && !(quest.miles > 0);
   $("send").href = "scriptable:///run/Daily%20Quest?" + new URLSearchParams(quest);
 }
+
+function drawTimeLeft() {
+  const now = new Date(), s = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000);
+  $("left").textContent = [s / 3600, s / 60 % 60, s % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+}
+setInterval(drawTimeLeft, 1000);
+drawTimeLeft();
 
 let detector, session = 0, stream, wakeLock, audio;
 

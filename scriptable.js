@@ -92,52 +92,175 @@ function drawLockScreen() {
   return w;
 }
 
+const WHITE = "#f2f9ff", GREEN = "#5dfa62", RED = "#ff5a4f", CYAN = "#45c4ec";
+const CORNER = "M2 46V2H46M6 40C6 25 15 19 21 23C26 27 21 33 17 30M40 6C25 6 19 15 23 21C27 26 33 21 30 17M6 6C16 7 23 13 25 25C13 23 7 16 6 6M6 60C6 50 14 46 17 51C19 55 14 57 12 54M60 6C50 6 46 14 51 17C55 19 57 14 54 12";
+const CREST = "M0 40C14 40 22 34 26 26M120 40C106 40 98 34 94 26M26 40C26 18 40 4 60 4C80 4 94 18 94 40M36 40C36 24 46 13 60 13C74 13 84 24 84 40M60 4V13M60 40C54 34 54 26 60 19C66 26 66 34 60 40M60 40C50 38 44 32 45 24C52 26 57 31 60 40M60 40C70 38 76 32 75 24C68 26 63 31 60 40M12 40C10 32 18 28 21 33M108 40C110 32 102 28 99 33";
+
+// Draws SVG path text (only M, V, H and C) at x, y. scaleX and scaleY can be negative to mirror it
+function drawPath(canvas, text, x, y, scaleX, scaleY) {
+  const path = new Path();
+  let px = 0, py = 0;
+  const at = (a, b) => new Point(x + a * scaleX, y + b * scaleY);
+  for (const [, command, rest] of text.matchAll(/([MVHC])([^MVHC]*)/g)) {
+    const n = rest.trim().split(/[ ,]+/).map(Number);
+    if (command === "V") py = n[0];
+    else if (command === "H") px = n[0];
+    else [px, py] = n.slice(-2);
+    if (command === "M") path.move(at(px, py));
+    else if (command === "C") path.addCurve(at(px, py), at(n[0], n[1]), at(n[2], n[3]));
+    else path.addLine(at(px, py));
+  }
+  canvas.addPath(path);
+  canvas.strokePath();
+}
+
+// Dark blue panel with a flourish in each corner. iOS scales it to the widget
+function drawPanel(width, height, corner, crest) {
+  const canvas = new DrawContext();
+  canvas.size = new Size(width, height);
+  canvas.opaque = true;
+  canvas.respectScreenScale = true; // sharp lines on iPhone screens
+  const top = [10, 20, 32], bottom = [33, 73, 111];
+  for (let y = 0; y < height; y++) {
+    const hex = top.map((c, i) => Math.round(c + (bottom[i] - c) * y / height).toString(16).padStart(2, "0")).join("");
+    canvas.setFillColor(new Color("#" + hex));
+    canvas.fillRect(new Rect(0, y, width, 1));
+  }
+  canvas.setStrokeColor(new Color(CYAN));
+  canvas.setLineWidth(1.3);
+  const inset = 11, s = corner / 64; // the inset keeps clear of the widget's round corners
+  for (const [x, sx] of [[inset, s], [width - inset, -s]])
+    for (const [y, sy] of [[inset, s], [height - inset, -s]]) drawPath(canvas, CORNER, x, y, sx, sy);
+  if (crest) drawPath(canvas, CREST, width / 2 - 42, 9, 0.7, 0.7);
+  return canvas.getImage();
+}
+
 function drawWidget(family) {
   if (family.startsWith("accessory")) return drawLockScreen();
   const w = new ListWidget();
-  const small = family === "small", large = family === "large";
-  const size = large ? 19 : small ? 13 : 15;
-  w.backgroundColor = new Color("#10253f");
+  const small = family === "small", large = family === "large", done = isDone();
   w.url = pageLink();
-  const add = (stack, text, color, font) => {
+  w.backgroundImage = large ? drawPanel(364, 382, 46, true) : drawPanel(small ? 170 : 364, 170, small ? 20 : 30, false);
+  w.setPadding(large ? 40 : 16, 0, large ? 22 : 14, 0);
+  const add = (stack, text, color, size) => {
     const t = stack.addText(text);
     t.textColor = new Color(color);
-    t.font = font;
+    t.font = new Font("DINAlternate-Bold", size);
     t.lineLimit = 1;
     t.minimumScaleFactor = 0.7;
-    return t;
   };
-  const top = w.addStack();
-  top.centerAlignContent();
-  add(top, isDone() ? "QUEST COMPLETE" : "DAILY QUEST", isDone() ? "#6df58a" : "#7fe0ff", Font.boldSystemFont(large ? 24 : small ? 13 : 17));
-  // Small widgets can only open one link, so they have no button
-  if (!small && quest.miles < MILES) {
-    top.addSpacer();
-    const button = top.addStack();
-    button.setPadding(5, 12, 5, 12);
-    button.cornerRadius = 12;
-    button.backgroundColor = new Color("#2fa9d6");
-    button.url = pageLink() + "&run=1";
-    add(button, "Start run", "#04121f", Font.boldSystemFont(large ? 16 : 13));
-  }
-  w.addSpacer(large ? 20 : small ? 8 : 5);
-  const rows = Object.keys(NAMES).map((k) => [NAMES[k], `${quest[k]}/${REPS}`, quest[k] >= REPS]);
-  rows.push(["Run", `${Math.min(MILES, Math.floor(quest.miles * 10) / 10)}/${MILES} mi`, quest.miles >= MILES]);
-  for (const [name, count, done] of rows) {
+  const centered = (fill) => {
     const row = w.addStack();
-    const color = done ? "#6df58a" : "#eaf6ff";
-    add(row, name, color, Font.systemFont(size));
+    row.centerAlignContent();
     row.addSpacer();
-    add(row, done ? "✓" : count, color, Font.mediumSystemFont(size));
-    w.addSpacer(large ? 16 : 4);
-  }
-  if (!small && !isDone()) {
-    const row = w.addStack();
-    add(row, "Time left ", "#a9c6dc", Font.systemFont(large ? 16 : 13));
-    const timer = row.addDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    fill(row);
+    row.addSpacer();
+    return row;
+  };
+  const addIcon = (stack, name, color, size) => {
+    const icon = stack.addImage(SFSymbol.named(name).image);
+    icon.imageSize = new Size(size, size);
+    icon.tintColor = new Color(color);
+  };
+  const addTimeLeft = (stack, size) => {
+    addIcon(stack, "stopwatch", WHITE, size + 4);
+    stack.addSpacer(6);
+    const timer = stack.addDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
     timer.applyTimerStyle();
-    timer.textColor = new Color("#a9c6dc");
-    timer.font = Font.systemFont(large ? 16 : 13);
+    timer.textColor = new Color(WHITE);
+    timer.font = new Font("DINAlternate-Bold", size);
+    timer.lineLimit = 1;
+  };
+  // Small widgets can only open one link, so they have no button
+  const addRunButton = (stack, size) => {
+    const button = stack.addStack();
+    button.setPadding(6, 12, 6, 12);
+    button.backgroundColor = new Color(CYAN, 0.2);
+    button.borderColor = new Color(CYAN);
+    button.borderWidth = 1;
+    button.url = pageLink() + "&run=1";
+    add(button, "START RUN", WHITE, size);
+  };
+  const addGoals = (stack, size, gap) => {
+    const miles = Math.min(MILES, Math.floor(quest.miles * 10) / 10);
+    const goals = Object.keys(NAMES).map((k) => [NAMES[k], `${quest[k]}/${REPS}`, quest[k] >= REPS]);
+    goals.push(["Run", `${miles}/${MILES} MI`, quest.miles >= MILES]);
+    goals.forEach(([name, count, met], i) => {
+      if (i) stack.addSpacer(gap);
+      const row = stack.addStack();
+      add(row, "-" + name.toUpperCase(), met ? GREEN : WHITE, size);
+      row.addSpacer();
+      add(row, `${met ? "✓ " : ""}[${count}]`, met ? GREEN : WHITE, size);
+    });
+  };
+
+  const title = centered((row) => {
+    if (!small) {
+      addIcon(row, done ? "checkmark.circle" : "exclamationmark.circle", done ? GREEN : RED, large ? 22 : 17);
+      row.addSpacer(8);
+    }
+    add(row, !done ? "QUEST INFO" : small ? "COMPLETE" : "QUEST COMPLETE", done ? GREEN : WHITE, large ? 21 : small ? 14 : 17);
+  });
+
+  if (large) {
+    title.setPadding(5, 0, 5, 0);
+    const glow = new LinearGradient();
+    glow.colors = [new Color(CYAN, 0), new Color(CYAN, 0.35), new Color(CYAN, 0)];
+    glow.locations = [0, 0.5, 1];
+    glow.startPoint = new Point(0, 0);
+    glow.endPoint = new Point(1, 0);
+    title.backgroundGradient = glow;
+    w.addSpacer(10);
+    centered((row) => add(row, "DAILY QUEST - TRAIN TO BECOME", WHITE, 13));
+    centered((row) => add(row, "A FORMIDABLE COMBATANT", WHITE, 13));
+    w.addSpacer();
+    centered((row) => add(row, "GOALS", GREEN, 17));
+    w.addSpacer(8);
+  } else w.addSpacer(small ? 8 : 10);
+
+  const body = w.addStack();
+  body.centerAlignContent();
+  body.addSpacer();
+  const goals = body.addStack();
+  goals.layoutVertically();
+  goals.size = new Size(large ? 256 : small ? 132 : done ? 270 : 180, 0); // a height of 0 fits the rows
+  addGoals(goals, large ? 18 : small ? 12 : 15, large ? 6 : 5);
+  if (!large && !small && !done) {
+    body.addSpacer(20);
+    const side = body.addStack();
+    side.layoutVertically();
+    side.size = new Size(100, 0);
+    const time = side.addStack();
+    time.centerAlignContent();
+    addTimeLeft(time, 14);
+    if (quest.miles < MILES) {
+      side.addSpacer(12);
+      addRunButton(side, 13);
+    }
+  }
+  body.addSpacer();
+
+  if (large) {
+    w.addSpacer();
+    if (done) centered((row) => add(row, "YOUR APPS ARE UNLOCKED", GREEN, 13));
+    else {
+      centered((row) => {
+        add(row, "CAUTION!", RED, 13);
+        add(row, " - IF THE DAILY QUEST REMAINS", WHITE, 13);
+      });
+      centered((row) => add(row, "INCOMPLETE, PENALTIES WILL BE GIVEN.", WHITE, 13));
+    }
+    w.addSpacer();
+    const foot = w.addStack();
+    foot.setPadding(0, 62, 0, 62); // between the corner flourishes
+    foot.centerAlignContent();
+    if (quest.miles >= MILES) foot.addSpacer();
+    addTimeLeft(foot, 17);
+    if (quest.miles >= MILES) foot.addSpacer();
+    else {
+      foot.addSpacer();
+      addRunButton(foot, 14);
+    }
   }
   w.refreshAfterDate = new Date(Math.min(now.getTime() + 15 * 60000, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()));
   return w;
