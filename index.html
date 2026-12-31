@@ -22,7 +22,6 @@
   h1 { display: flex; justify-content: center; align-items: center; gap: 14px; height: 54px; margin: 0 -26px; font-size: 25px; font-weight: 600;
     letter-spacing: .05em; text-shadow: 0 0 12px #8fdcff90; border: solid #45c4ec80; border-width: 1px 0;
     background: linear-gradient(90deg, #2f9fd600, #2f9fd64d 50%, #2f9fd600); }
-  h1 span { display: grid; place-items: center; width: 32px; height: 28px; border: 2px solid; border-radius: 50%; color: #ff6a5e; font-size: 19px; text-shadow: none; }
   h2 { margin: 26px 0 8px; font-size: 20px; font-weight: 600; letter-spacing: .05em; text-align: center; color: #5dfa62; }
   .caps { text-transform: uppercase; text-align: center; letter-spacing: .02em; }
   .sub { margin-top: 24px; }
@@ -81,7 +80,7 @@
   <svg class="corner bl" viewBox="0 0 64 64" aria-hidden="true"><use href="#flourish"/></svg>
   <svg class="corner br" viewBox="0 0 64 64" aria-hidden="true"><use href="#flourish"/></svg>
   <svg class="crest" viewBox="0 0 120 42" aria-hidden="true"><path d="M0 40C14 40 22 34 26 26M120 40C106 40 98 34 94 26M26 40C26 18 40 4 60 4C80 4 94 18 94 40M36 40C36 24 46 13 60 13C74 13 84 24 84 40M60 4V13M60 40C54 34 54 26 60 19C66 26 66 34 60 40M60 40C50 38 44 32 45 24C52 26 57 31 60 40M60 40C70 38 76 32 75 24C68 26 63 31 60 40M12 40C10 32 18 28 21 33M108 40C110 32 102 28 99 33"/></svg>
-  <h1><span aria-hidden="true">!</span>QUEST INFO</h1>
+  <h1>QUEST INFO</h1>
   <p class="caps sub">Daily quest - train to become a formidable combatant</p>
   <h2>GOALS</h2>
   <div id="goals"></div>
@@ -147,15 +146,14 @@ function load() {
 }
 
 // Days completed, as YYYY-MM-DD. The widget's script keeps the full record and sends it in its link
+const LOGGED = ["2026-12-30", "2026-12-31"]; // completed before the log existed, same as in scriptable.js
 function loadLog() {
-  try {
-    const saved = JSON.parse(localStorage.getItem("questLog"));
-    if (Array.isArray(saved)) return saved;
-  } catch {}
-  return [];
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem("questLog")) ?? []; } catch {}
+  return [...new Set([...LOGGED, ...saved])].sort();
 }
 function addToLog(days) {
-  localStorage.setItem("questLog", JSON.stringify([...new Set([...loadLog(), ...days])].sort()));
+  localStorage.setItem("questLog", JSON.stringify([...new Set([...loadLog(), ...days])]));
 }
 
 const ICONS = { completed: "M4 13L9.5 18.5L20 6.5", missed: "M6 6L18 18M18 6L6 18", pending: "M6 3H18M6 21H18M7.5 3C7.5 9 16.5 15 16.5 21M16.5 3C16.5 9 7.5 15 7.5 21" };
@@ -163,7 +161,7 @@ const monthNumber = (day) => day.slice(0, 4) * 12 + (day.slice(5, 7) - 1); // mo
 let shownMonth = null; // null follows the current month
 
 function drawLog() {
-  const log = loadLog(), now = today(), first = log[0] ?? now; // nothing before the first completed day counts as missed
+  const log = loadLog(), now = today(), first = log[0]; // nothing before the first completed day counts as missed
   const shown = shownMonth ?? monthNumber(now), year = Math.floor(shown / 12), month = shown % 12;
   $("month").textContent = new Date(year, month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
   $("logCount").textContent = `${log.length} ${log.length === 1 ? "day" : "days"} completed`;

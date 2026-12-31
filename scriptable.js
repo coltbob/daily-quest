@@ -216,8 +216,8 @@ function drawWidget(family) {
   };
 
   const title = centered((row) => {
-    if (!small) {
-      addIcon(row, done ? "checkmark.circle" : "exclamationmark.circle", done ? GREEN : RED, large ? 22 : 17);
+    if (done && !small) {
+      addIcon(row, "checkmark.circle", GREEN, large ? 22 : 17);
       row.addSpacer(8);
     }
     add(row, !done ? "QUEST INFO" : small ? "COMPLETE" : "QUEST COMPLETE", done ? GREEN : WHITE, large ? 21 : small ? 14 : 17);
@@ -263,11 +263,8 @@ function drawWidget(family) {
 
   if (large) {
     w.addSpacer();
-    if (done) {
-      centered((row) => add(row, "YOUR APPS ARE UNLOCKED", GREEN, 13));
-      w.addSpacer(4);
-      centered((row) => add(row, "NEW QUEST AT MIDNIGHT", WHITE, 13));
-    } else {
+    if (done) centered((row) => add(row, "YOUR APPS ARE UNLOCKED", GREEN, 13));
+    else {
       centered((row) => {
         add(row, "CAUTION!", RED, 13);
         add(row, " - IF THE DAILY QUEST REMAINS", WHITE, 13);
